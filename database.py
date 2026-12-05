@@ -37,6 +37,13 @@ def obtener_presupuestos() -> pd.DataFrame:
     conn.close()
     return df
 
+def eliminar_presupuesto(id_presupuesto: int):
+    conn = sqlite3.connect(DB_NAME)
+    cursor = conn.cursor()
+    cursor.execute("DELETE FROM presupuestos WHERE id = ?", (id_presupuesto,))
+    conn.commit()
+    conn.close()
+
 def guardar_analisis_control(nombre_analisis: str, df_resultados: pd.DataFrame):
     conn = sqlite3.connect(DB_NAME)
     cursor = conn.cursor()
@@ -53,3 +60,10 @@ def obtener_historial_control() -> pd.DataFrame:
     df = pd.read_sql_query("SELECT * FROM control_analisis ORDER BY fecha DESC", conn)
     conn.close()
     return df
+
+def eliminar_analisis_control(nombre_analisis: str):
+    conn = sqlite3.connect(DB_NAME)
+    cursor = conn.cursor()
+    cursor.execute("DELETE FROM control_analisis WHERE nombre_analisis = ?", (nombre_analisis,))
+    conn.commit()
+    conn.close()

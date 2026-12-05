@@ -1,6 +1,6 @@
 """
 Q-EOS Financial Management Framework
-Aplicación completa (Versión 8.1 - Historial de Control)
+Aplicación completa (Versión 9.0 - Dashboard con Gráficos)
 """
 import streamlit as st
 import pandas as pd
@@ -34,30 +34,57 @@ menu = st.sidebar.radio(
     ["🏠 Inicio / Dashboard", "1. Margen y Precios", "2. Modelo Económico", "3. Tesorería", "4. Balance Previsional", "5. Diagnóstico", "6. Control de Gestión", "7. Glosario Financiero", "8. Simulación Directiva"]
 )
 
-# --- PÁGINA 0: DASHBOARD DINÁMICO ---
+# --- PÁGINA 0: DASHBOARD CON GRÁFICOS ---
 if menu == "🏠 Inicio / Dashboard":
     st.title("🏛️ Q-EOS Financial Management Framework")
-    st.markdown("### Bienvenido a tu Sistema de Gestión Financiera")
-    st.write("Esta aplicación te permite planificar, analizar y controlar la situación económica de tu empresa paso a paso.")
-    st.divider()
-    st.markdown("### 📊 Resumen Ejecutivo (Último Presupuesto Guardado)")
+    st.markdown("### Panel Ejecutivo")
+    st.write("Resumen visual del estado económico de tu empresa.")
     
     df_dashboard = database.obtener_presupuestos()
+    
     if not df_dashboard.empty:
         ultimo = df_dashboard.iloc[0]
+        
+        # 1. Métricas clave
+        st.markdown(f"#### Último Presupuesto: {ultimo['nombre']} ({ultimo['fecha'][:10]})")
         c1, c2, c3, c4 = st.columns(4)
         c1.metric("Ventas Totales", f"{ultimo['ventas']:,.2f} €")
         c2.metric("Margen Bruto", f"{ultimo['margen']:,.2f} €")
         c3.metric("Cargas", f"{ultimo['cargas']:,.2f} €")
         c4.metric("Resultado", f"{ultimo['margen'] - ultimo['cargas']:,.2f} €")
-        st.caption(f"Basado en el presupuesto: **{ultimo['nombre']}** (Guardado el {ultimo['fecha'][:10]})")
+        
+        st.divider()
+        
+        # 2. Gráfico del Presupuesto
+        st.markdown("#### 📊 Desglose del Presupuesto (Ventas, Margen, Cargas)")
+        df_grafico = pd.DataFrame({
+            "Concepto": ["Ventas", "Margen Bruto", "Cargas"],
+            "Euros": [ultimo['ventas'], ultimo['margen'], ultimo['cargas']]
+        })
+        st.bar_chart(df_grafico.set_index("Concepto"), color="#1f77b4")
+
     else:
         st.info("Aún no hay presupuestos guardados. Ve al Modelo Económico para crear tu primer presupuesto.")
-        c1, c2, c3, c4 = st.columns(4)
-        c1.metric("Ventas Totales", "0,00 €")
-        c2.metric("Margen Bruto", "0,00 €")
-        c3.metric("Cargas", "0,00 €")
-        c4.metric("Resultado", "0,00 €")
+
+    # 3. Gráfico comparativo del último Control de Gestión
+    df_control = database.obtener_historial_control()
+    if not df_control.empty:
+        ultimo_control_nombre = df_control.iloc[0]['nombre_analisis']
+        df_ultimo_control = df_control[df_control['nombre_analisis'] == ultimo_control_nombre]
+        
+        st.divider()
+        st.markdown(f"#### ⚖️ Comparativa Real vs Presupuesto (Análisis: {ultimo_control_nombre})")
+        
+        # Preparamos los datos para el gráfico comparativo
+        df_comp = df_ultimo_control[['concepto', 'presupuesto', 'real']].copy()
+        df_comp = df_comp.rename(columns={"concepto": "Concepto", "presupuesto": "Presupuesto", "real": "Real"})
+        df_comp = df_comp.set_index("Concepto")
+        
+        # Mostramos el gráfico de barras agrupadas
+        st.bar_chart(df_comp, color=["#1f77b4", "#ff7f0e"]) # Azul para Presupuesto, Naranja para Real
+
+    else:
+        st.info("Ve al Control de Gestión y guarda un análisis para ver aquí la comparativa Real vs Presupuesto.")
 
     st.divider()
     st.markdown("### 📚 Guía de Módulos")
@@ -129,9 +156,21 @@ elif menu == "2. Modelo Económico":
     df_historial = database.obtener_presupuestos()
     if not df_historial.empty:
         st.dataframe(df_historial, width="stretch")
-        st.markdown("#### Cargar un presupuesto guardado")
-        opciones = df_historial.apply(lambda x: f"ID {x['id']}: {x['nombre']} ({x['fecha'][:10]})", axis=1).tolist()
-        seleccion = st.selectbox("Selecciona un presupuesto para cargar:", opciones)
+        
+        col1, col2 = st.columns([2, 1])
+        with col1:
+            st.markdown("#### Cargar un presupuesto guardado")
+            opciones = df_historial.apply(lambda x: f"ID {x['id']}: {x['nombre']} ({x['fecha'][:10]})", axis=1).tolist()
+            seleccion = st.selectbox("Selecciona un presupuesto para cargar:", opciones, key="cargar_pres")
+        with col2:
+            st.markdown("#### 🗑️ Eliminar")
+            st.write("") 
+            if st.button("🗑️ Eliminar Presupuesto Seleccionado"):
+                id_sel = int(seleccion.split(":")[0].replace("ID ", ""))
+                database.eliminar_presupuesto(id_sel)
+                st.success("Presupuesto eliminado.")
+                st.rerun()
+
         if st.button("Cargar Presupuesto Seleccionado"):
             id_sel = int(seleccion.split(":")[0].replace("ID ", ""))
             fila = df_historial[df_historial["id"] == id_sel].iloc[0]
@@ -287,6 +326,14 @@ elif menu == "6. Control de Gestión":
         df_hist_mostrar["real"] = df_hist_mostrar["real"].apply(lambda x: f"{x:,.2f} €")
         df_hist_mostrar["desviacion"] = df_hist_mostrar["desviacion"].apply(lambda x: f"{x:,.2f} €")
         st.dataframe(df_hist_mostrar, width="stretch")
+
+        st.markdown("#### 🗑️ Eliminar un Análisis Histórico")
+        analisis_unicos = df_historial_ctrl['nombre_analisis'].unique().tolist()
+        seleccion_borrar = st.selectbox("Selecciona el análisis a eliminar:", analisis_unicos, key="borrar_ctrl")
+        if st.button("🗑️ Eliminar Análisis Seleccionado"):
+            database.eliminar_analisis_control(seleccion_borrar)
+            st.success("Análisis eliminado.")
+            st.rerun()
     else:
         st.info("Aún no hay análisis guardados en el historial.")
 

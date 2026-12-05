@@ -1,6 +1,6 @@
 """
 Q-EOS Financial Management Framework
-Aplicación completa (Versión 9.0 - Dashboard con Gráficos)
+Aplicación completa (Versión 9.1 - Estética Mejorada)
 """
 import streamlit as st
 import pandas as pd
@@ -25,7 +25,9 @@ GLOSARIO = {
     "Umbral de Rentabilidad": "Nivel mínimo de ventas para no perder dinero."
 }
 
-st.sidebar.title("🏛️ Q-EOS")
+# Barra lateral mejorada
+st.sidebar.image("https://cdn-icons-png.flaticon.com/512/2830/2830284.png", width=60)
+st.sidebar.title("Q-EOS")
 st.sidebar.markdown("Sistema de Gestión Financiera")
 st.sidebar.divider()
 
@@ -36,8 +38,8 @@ menu = st.sidebar.radio(
 
 # --- PÁGINA 0: DASHBOARD CON GRÁFICOS ---
 if menu == "🏠 Inicio / Dashboard":
-    st.title("🏛️ Q-EOS Financial Management Framework")
-    st.markdown("### Panel Ejecutivo")
+    st.title("🏛️ Panel Ejecutivo")
+    st.markdown("### Q-EOS Financial Management Framework")
     st.write("Resumen visual del estado económico de tu empresa.")
     
     df_dashboard = database.obtener_presupuestos()
@@ -45,8 +47,7 @@ if menu == "🏠 Inicio / Dashboard":
     if not df_dashboard.empty:
         ultimo = df_dashboard.iloc[0]
         
-        # 1. Métricas clave
-        st.markdown(f"#### Último Presupuesto: {ultimo['nombre']} ({ultimo['fecha'][:10]})")
+        st.markdown(f"#### Último Presupuesto: **{ultimo['nombre']}** ({ultimo['fecha'][:10]})")
         c1, c2, c3, c4 = st.columns(4)
         c1.metric("Ventas Totales", f"{ultimo['ventas']:,.2f} €")
         c2.metric("Margen Bruto", f"{ultimo['margen']:,.2f} €")
@@ -55,18 +56,17 @@ if menu == "🏠 Inicio / Dashboard":
         
         st.divider()
         
-        # 2. Gráfico del Presupuesto
-        st.markdown("#### 📊 Desglose del Presupuesto (Ventas, Margen, Cargas)")
+        st.markdown("#### 📊 Desglose del Presupuesto")
         df_grafico = pd.DataFrame({
             "Concepto": ["Ventas", "Margen Bruto", "Cargas"],
             "Euros": [ultimo['ventas'], ultimo['margen'], ultimo['cargas']]
         })
-        st.bar_chart(df_grafico.set_index("Concepto"), color="#1f77b4")
+        st.bar_chart(df_grafico.set_index("Concepto"), color="#0056b3", height=300)
 
     else:
         st.info("Aún no hay presupuestos guardados. Ve al Modelo Económico para crear tu primer presupuesto.")
 
-    # 3. Gráfico comparativo del último Control de Gestión
+    # Gráfico comparativo del último Control de Gestión
     df_control = database.obtener_historial_control()
     if not df_control.empty:
         ultimo_control_nombre = df_control.iloc[0]['nombre_analisis']
@@ -75,13 +75,11 @@ if menu == "🏠 Inicio / Dashboard":
         st.divider()
         st.markdown(f"#### ⚖️ Comparativa Real vs Presupuesto (Análisis: {ultimo_control_nombre})")
         
-        # Preparamos los datos para el gráfico comparativo
         df_comp = df_ultimo_control[['concepto', 'presupuesto', 'real']].copy()
         df_comp = df_comp.rename(columns={"concepto": "Concepto", "presupuesto": "Presupuesto", "real": "Real"})
         df_comp = df_comp.set_index("Concepto")
         
-        # Mostramos el gráfico de barras agrupadas
-        st.bar_chart(df_comp, color=["#1f77b4", "#ff7f0e"]) # Azul para Presupuesto, Naranja para Real
+        st.bar_chart(df_comp, color=["#0056b3", "#ff7f0e"], height=350)
 
     else:
         st.info("Ve al Control de Gestión y guarda un análisis para ver aquí la comparativa Real vs Presupuesto.")
@@ -101,6 +99,7 @@ if menu == "🏠 Inicio / Dashboard":
 # --- PÁGINA 1: MARGEN ---
 elif menu == "1. Margen y Precios":
     st.title("💶 Gestión del Margen")
+    st.caption("Calcula el precio de venta a partir del coste y el margen objetivo.")
     c1, c2, c3 = st.columns(3)
     pcsi = c1.number_input("Coste sin IVA (€)", min_value=0.01, value=1750.0)
     mg = c2.number_input("Margen (%)", min_value=0.0, max_value=99.99, value=30.0)
@@ -115,6 +114,7 @@ elif menu == "1. Margen y Precios":
 # --- PÁGINA 2: MODELO ECONÓMICO ---
 elif menu == "2. Modelo Económico":
     st.title("📊 Presupuesto de Operaciones")
+    st.caption("Añade tus líneas de negocio para calcular el resultado previsional.")
     if "lineas_data" not in st.session_state:
         st.session_state.lineas_data = pd.DataFrame([
             {"Nombre": "Producto A", "Ventas (€)": 100000.0, "Margen (%)": 30.0, "Cargas (€)": 20000.0},
@@ -141,7 +141,7 @@ elif menu == "2. Modelo Económico":
         c2.metric("Margen Bruto", f"{res.margen_bruto_total:,.2f} €")
         c3.metric("Cargas", f"{res.cargas_totales:,.2f} €")
         c4.metric("Resultado", f"{res.resultado_total:,.2f} €")
-        st.bar_chart(pd.DataFrame({"Euros": [res.margen_bruto_total, res.cargas_totales, res.resultado_total]}, index=["Margen", "Cargas", "Resultado"]))
+        st.bar_chart(pd.DataFrame({"Euros": [res.margen_bruto_total, res.cargas_totales, res.resultado_total]}, index=["Margen", "Cargas", "Resultado"]), color="#0056b3")
         
         st.divider()
         st.markdown("### 💾 Guardar en Base de Datos")
@@ -185,6 +185,7 @@ elif menu == "2. Modelo Económico":
 # --- PÁGINA 3: TESORERÍA ---
 elif menu == "3. Tesorería":
     st.title("💧 Presupuesto de Tesorería")
+    st.caption("Analiza el flujo de caja de tu empresa.")
     c1, c2 = st.columns(2)
     saldo = c1.number_input("Saldo inicial (€)", value=20000.0)
     desfase = c2.number_input("Desfase de cobros (€)", value=-5000.0)
@@ -194,6 +195,7 @@ elif menu == "3. Tesorería":
 # --- PÁGINA 4: BALANCE PREVISIONAL ---
 elif menu == "4. Balance Previsional":
     st.title("⚖️ Balance Previsional")
+    st.caption("Comprueba la ecuación fundamental: Activo = Pasivo + Patrimonio Neto")
     col1, col2 = st.columns(2)
     with col1:
         st.markdown("#### ACTIVO")
@@ -226,6 +228,7 @@ elif menu == "4. Balance Previsional":
 # --- PÁGINA 5: DIAGNÓSTICO ---
 elif menu == "5. Diagnóstico":
     st.title("🩺 Diagnóstico")
+    st.caption("Analiza la rentabilidad y viabilidad de la empresa.")
     c1, c2, c3 = st.columns(3)
     ventas = c1.number_input("Ventas (€)", value=150000.0)
     resultado = c2.number_input("Resultado (€)", value=10000.0)
@@ -340,6 +343,7 @@ elif menu == "6. Control de Gestión":
 # --- PÁGINA 7: GLOSARIO ---
 elif menu == "7. Glosario Financiero":
     st.title("📚 Glosario Financiero")
+    st.caption("Consulta los conceptos clave del Plan de Gestión.")
     st.markdown("### Buscador de términos")
     busqueda = st.text_input("Escribe una palabra para buscar:", "")
     terminos_filtrados = {k: v for k, v in GLOSARIO.items() if busqueda.lower() in k.lower() or busqueda.lower() in v.lower()}
@@ -357,11 +361,13 @@ elif menu == "7. Glosario Financiero":
 # --- PÁGINA 8: SIMULACIÓN DIRECTIVA ---
 elif menu == "8. Simulación Directiva":
     st.title("🎮 Simulación Directiva (¿Qué pasaría si...?)")
+    st.caption("Aprende a decidir. Mueve las variables y observa el impacto en el resultado de la empresa.")
     c1, c2, c3 = st.columns(3)
     base_ventas = c1.number_input("Ventas Base (€)", value=150000.0)
     base_margen = c2.number_input("Margen Base (%)", value=30.0)
     base_cargas = c3.number_input("Cargas Base (€)", value=30000.0)
     st.divider()
+    st.markdown("### 2. Toma de Decisiones (Escenario)")
     delta_ventas = st.slider("Variación en Ventas (%)", min_value=-50, max_value=50, value=0)
     delta_margen = st.slider("Variación en Margen (puntos)", min_value=-20, max_value=20, value=0)
     delta_cargas = st.slider("Variación en Cargas (%)", min_value=-30, max_value=50, value=0)
@@ -375,6 +381,7 @@ elif menu == "8. Simulación Directiva":
     sim_resultado = sim_margen_bruto - sim_cargas
     
     st.divider()
+    st.markdown("### 3. Impacto en los Resultados")
     c1, c2 = st.columns(2)
     with c1:
         st.markdown("#### 🔵 Escenario Base")

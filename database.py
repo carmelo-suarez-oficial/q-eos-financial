@@ -1,6 +1,3 @@
-"""
-Q-EOS - Módulo de Base de Datos (SQLite)
-"""
 import sqlite3
 import pandas as pd
 
@@ -13,10 +10,15 @@ def inicializar_db():
         CREATE TABLE IF NOT EXISTS presupuestos (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             fecha TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            nombre TEXT,
-            ventas REAL,
-            margen REAL,
-            cargas REAL
+            nombre TEXT, ventas REAL, margen REAL, cargas REAL
+        )
+    """)
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS control_analisis (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            fecha TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            nombre_analisis TEXT, concepto TEXT, tipo TEXT,
+            presupuesto REAL, real REAL, desviacion REAL
         )
     """)
     conn.commit()
@@ -25,10 +27,7 @@ def inicializar_db():
 def guardar_presupuesto(nombre: str, ventas: float, margen: float, cargas: float):
     conn = sqlite3.connect(DB_NAME)
     cursor = conn.cursor()
-    cursor.execute("""
-        INSERT INTO presupuestos (nombre, ventas, margen, cargas)
-        VALUES (?, ?, ?, ?)
-    """, (nombre, ventas, margen, cargas))
+    cursor.execute("INSERT INTO presupuestos (nombre, ventas, margen, cargas) VALUES (?, ?, ?, ?)", (nombre, ventas, margen, cargas))
     conn.commit()
     conn.close()
 
@@ -38,6 +37,19 @@ def obtener_presupuestos() -> pd.DataFrame:
     conn.close()
     return df
 
-if __name__ == "__main__":
-    inicializar_db()
-    print("Base de datos creada correctamente.")
+def guardar_analisis_control(nombre_analisis: str, df_resultados: pd.DataFrame):
+    conn = sqlite3.connect(DB_NAME)
+    cursor = conn.cursor()
+    for _, row in df_resultados.iterrows():
+        cursor.execute("""
+            INSERT INTO control_analisis (nombre_analisis, concepto, tipo, presupuesto, real, desviacion)
+            VALUES (?, ?, ?, ?, ?, ?)
+        """, (nombre_analisis, row['Concepto'], row['Tipo'], row['Presupuesto'], row['Real'], row['Desviacion']))
+    conn.commit()
+    conn.close()
+
+def obtener_historial_control() -> pd.DataFrame:
+    conn = sqlite3.connect(DB_NAME)
+    df = pd.read_sql_query("SELECT * FROM control_analisis ORDER BY fecha DESC", conn)
+    conn.close()
+    return df

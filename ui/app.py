@@ -1,6 +1,6 @@
 """
 Q-EOS Financial Management Framework
-Aplicación completa (Versión 8.0 - Dashboard Dinámico)
+Aplicación completa (Versión 8.1 - Historial de Control)
 """
 import streamlit as st
 import pandas as pd
@@ -12,18 +12,17 @@ from core.control import Desviacion
 import database
 
 st.set_page_config(page_title="Q-EOS Financial Framework", page_icon="🏛️", layout="wide")
-
 database.inicializar_db()
 
 GLOSARIO = {
-    "ROE (Rentabilidad Financiera)": "Mide el beneficio que obtienen los accionistas por cada euro invertido en la empresa.",
-    "ROA (Rentabilidad Económica)": "Mide la eficiencia de los activos de la empresa para generar beneficios.",
-    "Fondo de Maniobra": "Representa los recursos financieros a largo plazo que financian el activo corriente.",
+    "ROE (Rentabilidad Financiera)": "Mide el beneficio de los accionistas.",
+    "ROA (Rentabilidad Económica)": "Mide la eficiencia de los activos.",
+    "Fondo de Maniobra": "Recursos financieros a largo plazo.",
     "BAIT": "Beneficio Antes de Intereses e Impuestos.",
-    "Liquidez General": "Capacidad de la empresa para hacer frente a sus deudas a corto plazo.",
-    "Capital Circulante": "Recursos para financiar el ciclo de explotación.",
-    "Desviación Presupuestaria": "Diferencia entre los datos reales y los presupuestos.",
-    "Umbral de Rentabilidad": "Nivel mínimo de ventas para cubrir todos los costes."
+    "Liquidez General": "Capacidad de pago a corto plazo.",
+    "Capital Circulante": "Recursos para el ciclo de explotación.",
+    "Desviación Presupuestaria": "Diferencia entre real y presupuesto.",
+    "Umbral de Rentabilidad": "Nivel mínimo de ventas para no perder dinero."
 }
 
 st.sidebar.title("🏛️ Q-EOS")
@@ -40,31 +39,20 @@ if menu == "🏠 Inicio / Dashboard":
     st.title("🏛️ Q-EOS Financial Management Framework")
     st.markdown("### Bienvenido a tu Sistema de Gestión Financiera")
     st.write("Esta aplicación te permite planificar, analizar y controlar la situación económica de tu empresa paso a paso.")
-    
     st.divider()
     st.markdown("### 📊 Resumen Ejecutivo (Último Presupuesto Guardado)")
     
-    # Obtenemos los presupuestos de la base de datos
     df_dashboard = database.obtener_presupuestos()
-    
     if not df_dashboard.empty:
-        # El primero de la lista es el más reciente
         ultimo = df_dashboard.iloc[0]
-        ventas = ultimo["ventas"]
-        margen = ultimo["margen"]
-        cargas = ultimo["cargas"]
-        resultado = margen - cargas
-        
         c1, c2, c3, c4 = st.columns(4)
-        c1.metric("Ventas Totales", f"{ventas:,.2f} €")
-        c2.metric("Margen Bruto", f"{margen:,.2f} €")
-        c3.metric("Cargas", f"{cargas:,.2f} €")
-        c4.metric("Resultado", f"{resultado:,.2f} €")
-        
+        c1.metric("Ventas Totales", f"{ultimo['ventas']:,.2f} €")
+        c2.metric("Margen Bruto", f"{ultimo['margen']:,.2f} €")
+        c3.metric("Cargas", f"{ultimo['cargas']:,.2f} €")
+        c4.metric("Resultado", f"{ultimo['margen'] - ultimo['cargas']:,.2f} €")
         st.caption(f"Basado en el presupuesto: **{ultimo['nombre']}** (Guardado el {ultimo['fecha'][:10]})")
     else:
-        st.info("Aún no hay presupuestos guardados en la base de datos. Ve al Modelo Económico para crear tu primer presupuesto.")
-        # Datos de ejemplo si la base de datos está vacía
+        st.info("Aún no hay presupuestos guardados. Ve al Modelo Económico para crear tu primer presupuesto.")
         c1, c2, c3, c4 = st.columns(4)
         c1.metric("Ventas Totales", "0,00 €")
         c2.metric("Margen Bruto", "0,00 €")
@@ -76,12 +64,12 @@ if menu == "🏠 Inicio / Dashboard":
     col1, col2 = st.columns(2)
     with col1:
         st.info("**1. Margen y Precios**\nCalcula el precio de venta ideal.")
-        st.info("**2. Modelo Económico**\nEstima cuánto vas a ganar o perder y guarda el presupuesto.")
+        st.info("**2. Modelo Económico**\nEstima cuánto vas a ganar y guarda el presupuesto.")
         st.info("**3. Tesorería**\nControla el flujo de caja.")
     with col2:
         st.success("**4. Balance Previsional**\nComprueba que tus cuentas cuadran.")
         st.success("**5. Diagnóstico**\nAnaliza ratios clave como el ROE y el ROA.")
-        st.success("**6. Control de Gestión**\nCompara lo previsto con lo real.")
+        st.success("**6. Control de Gestión**\nCompara lo previsto con lo real y guarda el análisis.")
 
 # --- PÁGINA 1: MARGEN ---
 elif menu == "1. Margen y Precios":
@@ -100,13 +88,11 @@ elif menu == "1. Margen y Precios":
 # --- PÁGINA 2: MODELO ECONÓMICO ---
 elif menu == "2. Modelo Económico":
     st.title("📊 Presupuesto de Operaciones")
-    
     if "lineas_data" not in st.session_state:
         st.session_state.lineas_data = pd.DataFrame([
             {"Nombre": "Producto A", "Ventas (€)": 100000.0, "Margen (%)": 30.0, "Cargas (€)": 20000.0},
             {"Nombre": "Producto B", "Ventas (€)": 50000.0, "Margen (%)": 20.0, "Cargas (€)": 10000.0}
         ])
-    
     edited_df = st.data_editor(st.session_state.lineas_data, num_rows="dynamic", width="stretch")
     
     if st.button("Calcular Resultado Previsional"):
@@ -114,62 +100,48 @@ elif menu == "2. Modelo Económico":
             if pd.isna(val) or val is None or str(val).strip() == "": return 0.0
             try: return float(val)
             except: return 0.0
-            
         p = PresupuestoOperaciones()
         for _, row in edited_df.iterrows():
             linea = LineaNegocio(nombre=str(row["Nombre"]), ventas=safe_float(row["Ventas (€)"]), margen_pct=safe_float(row["Margen (%)"]), cargas_estructura=safe_float(row["Cargas (€)"]))
             p.add(linea)
-        
         st.session_state.resultado_presupuesto = p.cerrar()
 
     if "resultado_presupuesto" in st.session_state:
         res = st.session_state.resultado_presupuesto
-        
         st.markdown("### Resultados")
         c1, c2, c3, c4 = st.columns(4)
         c1.metric("Ventas", f"{res.ventas_totales:,.2f} €")
         c2.metric("Margen Bruto", f"{res.margen_bruto_total:,.2f} €")
         c3.metric("Cargas", f"{res.cargas_totales:,.2f} €")
         c4.metric("Resultado", f"{res.resultado_total:,.2f} €")
-        
         st.bar_chart(pd.DataFrame({"Euros": [res.margen_bruto_total, res.cargas_totales, res.resultado_total]}, index=["Margen", "Cargas", "Resultado"]))
         
         st.divider()
         st.markdown("### 💾 Guardar en Base de Datos")
         nombre_presupuesto = st.text_input("Nombre para este presupuesto:", "Presupuesto Ejemplo")
-        
         if st.button("Guardar Presupuesto"):
-            database.guardar_presupuesto(
-                nombre=nombre_presupuesto, 
-                ventas=res.ventas_totales, 
-                margen=res.margen_bruto_total, 
-                cargas=res.cargas_totales
-            )
-            st.success("¡Presupuesto guardado en la base de datos con éxito!")
+            database.guardar_presupuesto(nombre_presupuesto, res.ventas_totales, res.margen_bruto_total, res.cargas_totales)
+            st.success("¡Presupuesto guardado con éxito!")
             st.rerun()
 
     st.divider()
     st.markdown("### 📂 Historial de Presupuestos Guardados")
     df_historial = database.obtener_presupuestos()
-    
     if not df_historial.empty:
         st.dataframe(df_historial, width="stretch")
-        
         st.markdown("#### Cargar un presupuesto guardado")
         opciones = df_historial.apply(lambda x: f"ID {x['id']}: {x['nombre']} ({x['fecha'][:10]})", axis=1).tolist()
-        seleccion = st.selectbox("Selecciona un presupuesto para cargar en la tabla:", opciones)
-        
+        seleccion = st.selectbox("Selecciona un presupuesto para cargar:", opciones)
         if st.button("Cargar Presupuesto Seleccionado"):
-            id_seleccionado = int(seleccion.split(":")[0].replace("ID ", ""))
-            fila = df_historial[df_historial["id"] == id_seleccionado].iloc[0]
-            
+            id_sel = int(seleccion.split(":")[0].replace("ID ", ""))
+            fila = df_historial[df_historial["id"] == id_sel].iloc[0]
             st.session_state.lineas_data = pd.DataFrame([
                 {"Nombre": fila["nombre"], "Ventas (€)": fila["ventas"], "Margen (%)": (fila["margen"]/fila["ventas"]*100) if fila["ventas"]>0 else 0, "Cargas (€)": fila["cargas"]}
             ])
-            st.success(f"Presupuesto '{fila['nombre']}' cargado en la tabla superior.")
+            st.success(f"Presupuesto '{fila['nombre']}' cargado.")
             st.rerun()
     else:
-        st.info("Aún no hay presupuestos guardados en la base de datos.")
+        st.info("Aún no hay presupuestos guardados.")
 
 # --- PÁGINA 3: TESORERÍA ---
 elif menu == "3. Tesorería":
@@ -239,39 +211,34 @@ elif menu == "6. Control de Gestión":
     
     st.markdown("### 1. Cargar Presupuesto Base")
     df_presupuestos = database.obtener_presupuestos()
-    
     if not df_presupuestos.empty:
         opciones = df_presupuestos.apply(lambda x: f"ID {x['id']}: {x['nombre']}", axis=1).tolist()
-        seleccion = st.selectbox("Selecciona el presupuesto que quieres usar como base:", opciones, key="control_presupuesto")
-        
-        if st.button("Cargar Datos del Presupuesto en la Tabla"):
-            id_seleccionado = int(seleccion.split(":")[0].replace("ID ", ""))
-            fila = df_presupuestos[df_presupuestos["id"] == id_seleccionado].iloc[0]
-            
+        seleccion = st.selectbox("Selecciona el presupuesto base:", opciones, key="ctrl_pres")
+        if st.button("Cargar Datos del Presupuesto"):
+            id_sel = int(seleccion.split(":")[0].replace("ID ", ""))
+            fila = df_presupuestos[df_presupuestos["id"] == id_sel].iloc[0]
             st.session_state.control_data = pd.DataFrame([
                 {"Concepto": "Ventas", "Tipo": "Ingreso", "Presupuesto (€)": fila["ventas"], "Real (€)": 0.0},
                 {"Concepto": "Margen Bruto", "Tipo": "Margen", "Presupuesto (€)": fila["margen"], "Real (€)": 0.0},
                 {"Concepto": "Cargas", "Tipo": "Coste", "Presupuesto (€)": fila["cargas"], "Real (€)": 0.0}
             ])
-            st.success("Presupuesto cargado. Introduce ahora los datos reales.")
+            st.success("Presupuesto cargado.")
             st.rerun()
     else:
-        st.info("Aún no hay presupuestos guardados. Guarda uno en el Modelo Económico primero.")
+        st.info("No hay presupuestos guardados.")
         
     st.divider()
     st.markdown("### 2. Introduce los Datos Reales")
-    
     if "control_data" not in st.session_state:
         st.session_state.control_data = pd.DataFrame([
             {"Concepto": "Ventas", "Tipo": "Ingreso", "Presupuesto (€)": 100000.0, "Real (€)": 95000.0},
             {"Concepto": "Resultado", "Tipo": "Margen", "Presupuesto (€)": 20000.0, "Real (€)": 18000.0},
             {"Concepto": "Cargas", "Tipo": "Coste", "Presupuesto (€)": 15000.0, "Real (€)": 16000.0}
         ])
-        
     edited_control = st.data_editor(st.session_state.control_data, num_rows="dynamic", width="stretch")
     
     if st.button("Analizar Desviaciones"):
-        resultados = []
+        resultados_raw = []
         for _, row in edited_control.iterrows():
             c = str(row["Concepto"])
             t = str(row["Tipo"]).lower()
@@ -279,21 +246,49 @@ elif menu == "6. Control de Gestión":
             r = float(row["Real (€)"]) if not pd.isna(row["Real (€)"]) else 0.0
             if t in ["ingreso", "margen", "coste"]:
                 d = Desviacion(c, r, p, t)
-                col = "🟢" if d.es_favorable else "🔴"
-                resultados.append({"Concepto": c, "Presupuesto": f"{p:,.2f} €", "Real": f"{r:,.2f} €", "Desviación": f"{d.importe:,.2f} €", "Evaluación": f"{col} {'FAVORABLE' if d.es_favorable else 'DESFAVORABLE'}"})
+                eval_str = "FAVORABLE" if d.es_favorable else "DESFAVORABLE"
+                icon = "🟢" if d.es_favorable else "🔴"
+                resultados_raw.append({
+                    "Concepto": c, "Tipo": t, "Presupuesto": p, "Real": r, "Desviacion": d.importe, "Evaluacion": f"{icon} {eval_str}"
+                })
+        if resultados_raw:
+            st.session_state.resultados_control = pd.DataFrame(resultados_raw)
+
+    if "resultados_control" in st.session_state:
+        df_res = st.session_state.resultados_control
+        st.markdown("### 3. Resultados del Análisis")
         
-        if resultados:
-            st.markdown("### 3. Resultados del Análisis")
-            df_resultados = pd.DataFrame(resultados)
-            st.dataframe(df_resultados, width="stretch")
-            
-            excel_data_control = pd.ExcelWriter("control.xlsx", engine="openpyxl")
-            df_resultados.to_excel(excel_data_control, index=False, sheet_name="Desviaciones")
-            excel_data_control.close()
-            with open("control.xlsx", "rb") as f:
-                st.download_button("⬇️ Descargar Informe de Desviaciones en Excel", data=f, file_name="control_gestion.xlsx", mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-            
-            st.info("💡 **Recuerda:** En ingresos y márgenes, una desviación positiva es buena. En costes, una desviación positiva (gastar más) es mala.")
+        df_mostrar = df_res.copy()
+        df_mostrar["Presupuesto"] = df_mostrar["Presupuesto"].apply(lambda x: f"{x:,.2f} €")
+        df_mostrar["Real"] = df_mostrar["Real"].apply(lambda x: f"{x:,.2f} €")
+        df_mostrar["Desviacion"] = df_mostrar["Desviacion"].apply(lambda x: f"{x:,.2f} €")
+        st.dataframe(df_mostrar, width="stretch")
+        
+        excel_data_control = pd.ExcelWriter("control.xlsx", engine="openpyxl")
+        df_mostrar.to_excel(excel_data_control, index=False, sheet_name="Desviaciones")
+        excel_data_control.close()
+        with open("control.xlsx", "rb") as f:
+            st.download_button("⬇️ Descargar Informe (Excel)", data=f, file_name="control_gestion.xlsx", mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+        
+        st.divider()
+        st.markdown("### 💾 Guardar Análisis en Base de Datos")
+        nombre_analisis = st.text_input("Nombre para este análisis (ej. Cierre Octubre):", "Cierre Mensual")
+        if st.button("Guardar Análisis Histórico"):
+            database.guardar_analisis_control(nombre_analisis, df_res)
+            st.success("¡Análisis guardado con éxito!")
+            st.rerun()
+
+    st.divider()
+    st.markdown("### 📂 Historial de Análisis Guardados")
+    df_historial_ctrl = database.obtener_historial_control()
+    if not df_historial_ctrl.empty:
+        df_hist_mostrar = df_historial_ctrl.copy()
+        df_hist_mostrar["presupuesto"] = df_hist_mostrar["presupuesto"].apply(lambda x: f"{x:,.2f} €")
+        df_hist_mostrar["real"] = df_hist_mostrar["real"].apply(lambda x: f"{x:,.2f} €")
+        df_hist_mostrar["desviacion"] = df_hist_mostrar["desviacion"].apply(lambda x: f"{x:,.2f} €")
+        st.dataframe(df_hist_mostrar, width="stretch")
+    else:
+        st.info("Aún no hay análisis guardados en el historial.")
 
 # --- PÁGINA 7: GLOSARIO ---
 elif menu == "7. Glosario Financiero":
@@ -326,7 +321,6 @@ elif menu == "8. Simulación Directiva":
     
     margen_bruto_base = base_ventas * (base_margen / 100)
     resultado_base = margen_bruto_base - base_cargas
-    
     sim_ventas = base_ventas * (1 + delta_ventas / 100)
     sim_margen = base_margen + delta_margen
     sim_margen_bruto = sim_ventas * (sim_margen / 100)
@@ -341,7 +335,6 @@ elif menu == "8. Simulación Directiva":
     with c2:
         st.markdown("#### 🟢 Escenario Simulado")
         st.metric("Resultado Simulado", f"{sim_resultado:,.2f} €", delta=f"{sim_resultado - resultado_base:,.2f} € vs Base")
-        
     if sim_resultado > resultado_base: st.success("¡Buena decisión! El resultado mejora.")
     elif sim_resultado == resultado_base: st.info("Las decisiones no alteran el resultado.")
     else: st.warning("Cuidado: Estas decisiones reducen el beneficio.")
